@@ -1,29 +1,29 @@
-import { Answer } from "@/components/Answer";
-import { Doors } from "@/components/Doors";
+import { Curtain } from "@/components/Curtain";
+import { Folded } from "@/components/Folded";
 import { Jump } from "@/components/Jump";
-import { Heap } from "@/components/Heap";
-import { Mixer } from "@/components/Mixer";
-import { Opening } from "@/components/Opening";
+import { Line } from "@/components/Line";
 import { PileProvider } from "@/components/Pile";
 import { Price } from "@/components/Price";
-import { Stops } from "@/components/Stops";
-import { WallBuilder } from "@/components/WallBuilder";
-import { Weeks } from "@/components/Weeks";
+import { Shirt } from "@/components/Shirt";
+import { Shredder } from "@/components/Shredder";
+import { Sign } from "@/components/Sign";
+import { Wall } from "@/components/Wall";
+import { Washer } from "@/components/Washer";
 
 export default function Page() {
   return (
     <PileProvider>
       <Jump />
       <main>
-        <Opening />
-        <Heap />
-        <Doors />
-        <WallBuilder />
-        <Mixer />
-        <Stops />
-        <Weeks />
+        <Shirt />
+        <Line />
+        <Curtain />
+        <Shredder />
+        <Wall />
+        <Folded />
+        <Washer />
         <Price />
-        <Answer />
+        <Sign />
       </main>
     </PileProvider>
   );

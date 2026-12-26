@@ -3,7 +3,7 @@ import type { Formation } from "./formations";
 /**
  * One pile of fabric scraps for the whole page.
  *
- * Every scrap is a frayed offcut or loose thread, dyed from ReFab's panel photographs.
+ * Every scrap is a frayed offcut or loose thread, dyed from the clothes shredded on this page.
  * Sections register an element and a shape; whichever section is nearest the
  * middle of the screen gets the pile. Simulation is on the CPU, drawing is a
  * single instanced WebGL2 call.
@@ -52,9 +52,9 @@ in vec2 lp; in vec2 ld; in float al;
 flat in vec4 k; flat in vec2 s;
 out vec4 o;
 float h(float n){ return fract(sin(n*12.9898+s.x*78.233)*43758.5453); }
-vec3 dye(float n){ // a colour lifted from the real panel photograph
+vec3 dye(float n){ // a colour lifted from the cloth itself
   vec2 u = vec2(.1+.8*fract(s.x+n*.37), (k.z+.2+.6*fract(s.y+n*.61))/5.);
-  return textureLod(tex,u,2.2).rgb;
+  return textureLod(tex,u,2.6).rgb;
 }
 void main(){
   float px = 2.4/k.w;
@@ -136,11 +136,13 @@ export class ScrapEngine {
   private h = 0;
   private quiet = 0;
   private ready = false;
+  /** Nothing is shredded until the reader reaches the machine. */
+  private born = false;
   private still: boolean;
   private view: WebGLUniformLocation | null;
   private off = new AbortController();
 
-  constructor(private canvas: HTMLCanvasElement, atlas: HTMLImageElement) {
+  constructor(private canvas: HTMLCanvasElement, atlas: HTMLCanvasElement) {
     const gl = canvas.getContext("webgl2", { antialias: true, alpha: true, premultipliedAlpha: true });
     if (!gl) throw new Error("WebGL2 unavailable");
     this.gl = gl;
@@ -356,6 +358,15 @@ export class ScrapEngine {
       const d = mid < b.top ? b.top - mid : mid > b.bottom ? mid - b.bottom : 0;
       const score = d - (id === this.active ? 40 : 0);
       if (score < dist) { dist = score; best = id; }
+    }
+    if (!this.born) {
+      if (dist > this.h * 0.3) return;
+      this.born = true;
+      const b = this.stages.get(best)!.el.getBoundingClientRect();
+      for (let i = 0; i < this.n; i++) {
+        this.x[i] = b.left + b.width * (0.4 + Math.random() * 0.2);
+        this.y[i] = b.top - Math.random() * 500;
+      }
     }
     if (best && best !== this.active) {
       this.active = best;

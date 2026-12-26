@@ -5,6 +5,8 @@ import {
   type ReactNode,
 } from "react";
 import { ScrapEngine } from "@/lib/scrap-engine";
+import { ClothEngine, type Spec } from "@/lib/cloth";
+import { atlas, garment, type Cut } from "@/lib/garments";
 import { setFamily, type Colour, type Formation } from "@/lib/formations";
 
 type Choices = {
@@ -16,12 +18,16 @@ type Choices = {
   setMix: (v: string) => void;
   ready: number[];
   setReady: (v: number[]) => void;
+  pieces: number;
+  setPieces: (v: number) => void;
 };
 
 const Engine = createContext<ScrapEngine | null>(null);
+const ClothContext = createContext<{ engine: ClothEngine; font: string } | null>(null);
 const ChoicesContext = createContext<Choices | null>(null);
 
 export const usePile = () => useContext(Engine);
+export const useCloth = () => useContext(ClothContext);
 export const useChoices = () => useContext(ChoicesContext)!;
 
 export function PileProvider({ children }: { children: ReactNode }) {
@@ -31,38 +37,53 @@ export function PileProvider({ children }: { children: ReactNode }) {
   const [wall, setWall] = useState("");
   const [mix, setMix] = useState("");
   const [ready, setReady] = useState<number[]>([]);
+  const [pieces, setPieces] = useState(1);
+  const sheet = useRef<HTMLCanvasElement>(null);
+  const [cloth, setCloth] = useState<{ engine: ClothEngine; font: string } | null>(null);
 
   useEffect(() => {
     let dead = false;
     let made: ScrapEngine | null = null;
-    const img = new Image();
-    img.src = "/refab/atlas.webp";
-    const fam = getComputedStyle(document.body).fontFamily;
-    Promise.all([img.decode(), document.fonts.load(`900 100px ${fam}`)])
+    let later = 0;
+    let cloths: ClothEngine | null = null;
+    const css = getComputedStyle(document.documentElement);
+    const fam = css.getPropertyValue("--font-shrikhand");
+    const text = css.getPropertyValue("--font-anek");
+    Promise.all([document.fonts.load(`100px ${fam}`), document.fonts.load(`600 20px ${text}`)])
       .then(() => {
         if (dead || !canvas.current) return;
         setFamily(fam);
-        made = new ScrapEngine(canvas.current, img);
-        setEngine(made);
+        cloths = new ClothEngine(sheet.current!);
+        setCloth({ engine: cloths, font: fam });
+        // the shirt goes up first; the scraps aren't needed until further down
+        later = window.setTimeout(() => {
+          made = new ScrapEngine(canvas.current!, atlas());
+          setEngine(made);
+        }, 700);
       })
-      .catch((e) => console.warn("Scraps are off:", e));
+      .catch((e) => console.warn("Cloth is off:", e));
     return () => {
       dead = true;
+      clearTimeout(later);
       made?.destroy();
+      cloths?.destroy();
     };
   }, []);
 
   const choices = useMemo(
-    () => ({ mixer, setMixer, wall, setWall, mix, setMix, ready, setReady }),
-    [mixer, wall, mix, ready],
+    () => ({ mixer, setMixer, wall, setWall, mix, setMix, ready, setReady, pieces, setPieces }),
+    [mixer, wall, mix, ready, pieces],
   );
 
   return (
     <Engine value={engine}>
+      <ClothContext value={cloth}>
       <ChoicesContext value={choices}>
         <canvas ref={canvas} aria-hidden className="pointer-events-none fixed inset-0 z-[1] h-full w-full" />
+        <canvas ref={sheet} aria-hidden className="pointer-events-none fixed inset-0 z-[3] h-full w-full" />
         {children}
       </ChoicesContext>
+      </ClothContext>
     </Engine>
   );
 }
@@ -85,19 +106,50 @@ export function Stage({
   );
 }
 
-export function Swatch({
-  colour, className = "", at = 0,
-}: { colour: Colour; className?: string; at?: number }) {
+/** Hang a cloth over an element. It is cut again whenever the element changes size. */
+export function useHang(make: (w: number, h: number, font: string) => Spec, key: unknown = 0) {
+  const id = useId();
+  const el = useRef<HTMLDivElement>(null);
+  const cloth = useCloth();
+  const latest = useRef(make);
+  useEffect(() => { latest.current = make; });
+  useEffect(() => {
+    const box = el.current;
+    if (!cloth || !box) return;
+    let was = "";
+    const hang = () => {
+      // phones change height as the address bar hides, which isn't a reason to start again
+      const size = box.clientWidth + "x" + Math.round(box.clientHeight / 90);
+      if (size === was || !box.clientWidth) return;
+      was = size;
+      cloth.engine.set(id, box, latest.current(box.clientWidth, box.clientHeight, cloth.font));
+    };
+    const ro = new ResizeObserver(hang);
+    ro.observe(box);
+    return () => { ro.disconnect(); cloth.engine.drop(id); };
+  }, [cloth, id, key]);
+  return { el, id, engine: cloth?.engine ?? null };
+}
+
+/** A still picture of a garment. */
+export function Garment({ cut, colour, w, h, className = "" }: { cut: Cut; colour: Colour; w: number; h: number; className?: string }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const c = ref.current!, d = 2;
+    c.width = w * d; c.height = h * d;
+    const x = c.getContext("2d")!;
+    x.scale(d, d);
+    garment(x, cut, colour, w, h, w / 260);
+  }, [cut, colour, w, h]);
+  return <canvas ref={ref} aria-hidden className={"block " + className} style={{ aspectRatio: w + "/" + h }} />;
+}
+
+export function Peg({ x, y, gone = false }: { x: number; y: number; gone?: boolean }) {
   return (
-    <span
-      aria-hidden
-      className={"block bg-cover " + className}
-      style={{
-        backgroundImage: `url(/refab/${colour}.webp)`,
-        backgroundSize: "230%",
-        backgroundPosition: `${(at * 37) % 100}% ${(at * 61) % 100}%`,
-      }}
-    />
+    <svg aria-hidden viewBox="0 0 16 46" className="peg" data-gone={gone} style={{ left: x, top: y }}>
+      <path d="M2 2h5v42H4L2 26zM9 2h5v24l-2 18H9z" fill="#ef4a2c" />
+      <path d="M1 15h14v4H1z" fill="#3a0b22" />
+    </svg>
   );
 }
 

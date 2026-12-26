@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-/** Shortcuts for whoever only wants the number. Steps aside while reading down. */
+/** For whoever only wants the number. On phones it steps aside while reading down. */
 export function Jump() {
   const [away, setAway] = useState(false);
   useEffect(() => {
@@ -15,16 +15,17 @@ export function Jump() {
     addEventListener("scroll", on, { passive: true });
     return () => removeEventListener("scroll", on);
   }, []);
+  const item = "rounded-full px-4 pb-1 pt-1.5 hover:bg-pink hover:text-plum";
   return (
     <nav
       aria-label="Jump to"
       className={
-        "fixed right-4 top-4 z-20 flex bg-ink text-[16px] font-bold text-cotton outline-2 outline-cotton transition-transform duration-300 focus-within:translate-y-0 md:right-8 " +
-        (away ? "-translate-y-20" : "")
+        "fixed right-4 top-4 z-20 flex gap-1 rounded-full bg-plum p-1 text-[17px] font-bold text-white outline-2 outline-pink transition-transform duration-300 focus-within:translate-y-0 md:right-8 md:top-6 " +
+        (away ? "max-md:-translate-y-24" : "")
       }
     >
-      <a className="px-4 py-2.5 hover:text-marigold" href="#price">Price</a>
-      <a className="px-4 py-2.5 hover:text-marigold" href="#reply">Reply</a>
+      <a className={item} href="#price">Price</a>
+      <a className={item} href="#reply">Say yes</a>
     </nav>
   );
 }
