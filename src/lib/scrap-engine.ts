@@ -1,3 +1,4 @@
+import { guard } from "./context";
 import type { Formation } from "./formations";
 
 /**
@@ -6,7 +7,7 @@ import type { Formation } from "./formations";
  * Every scrap is a frayed offcut or loose thread, dyed from the clothes shredded on this page.
  * Sections register an element and a shape; whichever section is nearest the
  * middle of the screen gets the pile. Simulation is on the CPU, drawing is a
- * single instanced WebGL2 call.
+ * single instanced WebGL2 call, or small stamps on a 2D canvas without WebGL2.
  */
 
 const VERT = `#version 300 es
@@ -92,10 +93,41 @@ void main(){
 const STRIDE = 9;
 const FLAT_ROT = 0.35;
 
+/** Ready-made scraps for the 2D canvas, SHAPES per colour. */
+const SHAPES = 6;
+const STAMP = 72;
+function stamps(atlas: HTMLCanvasElement) {
+  return Array.from({ length: 5 * SHAPES }, (_, i) => {
+    const cv = document.createElement("canvas");
+    cv.width = cv.height = STAMP;
+    const c = cv.getContext("2d")!, half = STAMP / 2, at = (s: number) => half + s * half * (0.5 + Math.random() * 0.22);
+    const shape = new Path2D();
+    const wide = 0.75 + Math.random() * 0.5;
+    [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([a, b]) => shape.lineTo(at(a * wide), at(b / wide)));
+    shape.closePath();
+    c.save();
+    c.shadowColor = "#0007"; c.shadowBlur = 5; c.shadowOffsetX = 2; c.shadowOffsetY = 4;
+    c.fill(shape);
+    c.restore();
+    c.clip(shape);
+    // a few threads' worth of the cloth, blown up, so each scrap is close to one colour
+    c.drawImage(atlas, Math.random() * 236, ((i / SHAPES) | 0) * 256 + Math.random() * 236, 16, 16, 0, 0, STAMP, STAMP);
+    c.lineWidth = 1.5;
+    for (let k = 0; k < STAMP; k += 6) {
+      c.strokeStyle = "#ffffff30"; c.beginPath(); c.moveTo(k, 0); c.lineTo(k, STAMP); c.stroke();
+      c.strokeStyle = "#0000001c"; c.beginPath(); c.moveTo(0, k); c.lineTo(STAMP, k); c.stroke();
+    }
+    return cv;
+  });
+}
+
 type Stage = { el: HTMLElement; form: Formation };
 
 export class ScrapEngine {
-  private gl: WebGL2RenderingContext;
+  private gl: WebGL2RenderingContext | null = null;
+  private flat: CanvasRenderingContext2D | null = null;
+  private stamps: HTMLCanvasElement[] = [];
+  private d = 1;
   private n: number;
   private x: Float32Array;
   private y: Float32Array;
@@ -139,13 +171,10 @@ export class ScrapEngine {
   /** Nothing is shredded until the reader reaches the machine. */
   private born = false;
   private still: boolean;
-  private view: WebGLUniformLocation | null;
+  private view: WebGLUniformLocation | null = null;
   private off = new AbortController();
 
-  constructor(private canvas: HTMLCanvasElement, atlas: HTMLCanvasElement) {
-    const gl = canvas.getContext("webgl2", { antialias: true, alpha: true, premultipliedAlpha: true });
-    if (!gl) throw new Error("WebGL2 unavailable");
-    this.gl = gl;
+  constructor(private canvas: HTMLCanvasElement, private atlas: HTMLCanvasElement, plain: boolean, giveUp: () => void) {
     this.still = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const n = (this.n = innerWidth < 760 ? 2800 : 4200);
     const f = () => new Float32Array(n);
@@ -163,36 +192,19 @@ export class ScrapEngine {
       this.col[i] = this.next[i] = (Math.random() * 5) | 0;
     }
 
-    const prog = gl.createProgram()!;
-    for (const [type, src] of [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, FRAG]] as const) {
-      const s = gl.createShader(type)!;
-      gl.shaderSource(s, src);
-      gl.compileShader(s);
-      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s) ?? "shader");
-      gl.attachShader(prog, s);
+    if (plain) {
+      this.flat = canvas.getContext("2d");
+      this.stamps = stamps(atlas);
+    } else {
+      this.gl = canvas.getContext("webgl2", { antialias: true, alpha: true, premultipliedAlpha: true });
+      if (!this.gl) throw new Error("WebGL2 unavailable");
+      this.setup(this.gl);
+      guard(canvas, this.off.signal, () => this.setup(this.gl!), giveUp);
     }
-    gl.linkProgram(prog);
-    gl.useProgram(prog);
-    this.view = gl.getUniformLocation(prog, "view");
-    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-    gl.bufferData(gl.ARRAY_BUFFER, this.data.byteLength, gl.DYNAMIC_DRAW);
-    [4, 4, 1].reduce((o, len, i) => {
-      gl.enableVertexAttribArray(i);
-      gl.vertexAttribPointer(i, len, gl.FLOAT, false, STRIDE * 4, o * 4);
-      gl.vertexAttribDivisor(i, 1);
-      return o + len;
-    }, 0);
-    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, atlas);
-    gl.generateMipmap(gl.TEXTURE_2D);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-    gl.enable(gl.BLEND);
-    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 
     this.scroll = scrollY;
-    this.resize();
+    this.fit();
     const o = { signal: this.off.signal, passive: true };
-    addEventListener("resize", () => { this.resize(); this.form(); }, o);
     addEventListener("pointermove", (e) => {
       if (this.px > -900) {
         this.pvx += e.clientX - this.px;
@@ -225,6 +237,35 @@ export class ScrapEngine {
     addEventListener("selectstart", (e) => { if (this.held) e.preventDefault(); }, { signal: this.off.signal });
     this.ready = true;
     this.raf = requestAnimationFrame(this.tick);
+  }
+
+  private setup(gl: WebGL2RenderingContext) {
+    const prog = gl.createProgram()!;
+    for (const [type, src] of [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, FRAG]] as const) {
+      const s = gl.createShader(type)!;
+      gl.shaderSource(s, src);
+      gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s) ?? "shader");
+      gl.attachShader(prog, s);
+    }
+    gl.linkProgram(prog);
+    gl.useProgram(prog);
+    this.view = gl.getUniformLocation(prog, "view");
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, this.data.byteLength, gl.DYNAMIC_DRAW);
+    [4, 4, 1].reduce((o, len, i) => {
+      gl.enableVertexAttribArray(i);
+      gl.vertexAttribPointer(i, len, gl.FLOAT, false, STRIDE * 4, o * 4);
+      gl.vertexAttribDivisor(i, 1);
+      return o + len;
+    }, 0);
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, this.atlas);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    this.w = 0; // measure again
   }
 
   destroy() {
@@ -273,15 +314,21 @@ export class ScrapEngine {
     this.quiet = 0;
   }
 
-  private resize() {
-    const d = Math.min(devicePixelRatio || 1, 2);
-    this.w = this.canvas.clientWidth;
-    this.h = this.canvas.clientHeight;
-    this.canvas.width = this.w * d;
-    this.canvas.height = this.h * d;
-    this.gl.viewport(0, 0, this.canvas.width, this.canvas.height);
-    this.gl.uniform2f(this.view, this.w, this.h);
+  /** Checked every frame: the resize event can fire before a phone layout has settled. */
+  private fit() {
+    const { canvas, gl } = this;
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    const d = this.flat ? 1.5 : Math.min(devicePixelRatio || 1, 2);
+    if (w === this.w && h === this.h && d === this.d) return;
+    // the address bar changes the height, which isn't a reason to settle again
+    const wider = w !== this.w;
+    this.w = w; this.h = h; this.d = d;
+    canvas.width = w * d;
+    canvas.height = h * d;
+    gl?.viewport(0, 0, canvas.width, canvas.height);
+    gl?.uniform2f(this.view, w, h);
     this.quiet = 0;
+    if (wider) this.form();
   }
 
   /** Turn the active stage's shape into one landing spot per scrap. */
@@ -378,6 +425,7 @@ export class ScrapEngine {
     this.raf = requestAnimationFrame(this.tick);
     const dt = Math.min(50, now - (this.last || now));
     this.last = now;
+    this.fit();
     const dy = scrollY - this.scroll;
     this.scroll = scrollY;
     if (dy) {
@@ -477,8 +525,27 @@ export class ScrapEngine {
     return sum / n;
   }
 
+  private drawFlat() {
+    const { flat: g, d } = this;
+    if (!g) return;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    if (this.alpha < 0.01) return;
+    g.globalAlpha = Math.min(1, this.alpha);
+    for (let i = 0; i < this.n; i++) {
+      if (this.y[i] < -60 || this.y[i] > this.h + 60) continue;
+      const f = this.flip[i];
+      const s = this.size * (0.8 + this.seed[i] * 0.45) * d, k = f > 0 && f < 1 ? Math.abs(Math.cos(f * Math.PI)) : 1;
+      const cs = Math.cos(this.r[i]) * s, sn = Math.sin(this.r[i]) * s;
+      g.setTransform(cs * k, sn * k, -sn, cs, this.x[i] * d, this.y[i] * d);
+      g.drawImage(this.stamps[this.col[i] * SHAPES + ((this.seed[i] * SHAPES) | 0)], -1, -1, 2, 2);
+    }
+    g.globalAlpha = 1;
+  }
+
   private draw() {
     const { gl, data, n } = this;
+    if (!gl) return this.drawFlat();
     for (let i = 0, o = 0; i < n; i++, o += STRIDE) {
       const v = Math.abs(this.vx[i]) + Math.abs(this.vy[i]);
       const f = this.flip[i];

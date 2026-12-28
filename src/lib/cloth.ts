@@ -1,9 +1,12 @@
+import { guard } from "./context";
+
 /**
  * Cloth you can cut, pull and draw aside.
  *
  * Each cloth is a grid of cells joined by links. A cut breaks links, corners shared by
  * two sides of the cut are split in two, and the new corners are moved onto the blade
- * so the edge follows the scissors. Verlet on the CPU, drawn with WebGL2.
+ * so the edge follows the scissors. Verlet on the CPU, drawn with WebGL2, or on a plain
+ * 2D canvas where there is no WebGL2.
  */
 export type Spec = {
   mode: "cut" | "pull" | "curtain";
@@ -397,13 +400,14 @@ void main(){
 }`;
 
 export class ClothEngine {
-  private gl: WebGL2RenderingContext;
+  private gl: WebGL2RenderingContext | null = null;
+  private flat: CanvasRenderingContext2D | null = null;
+  private w = 0; private h = 0; private d = 1;
   private list = new Map<string, Cloth>();
   /** Cloths further down the page, made only when the reader gets close. */
   private waiting = new Map<string, { el: HTMLElement; spec: Spec }>();
   private abort = new Map<string, AbortController>();
   private u: Record<string, WebGLUniformLocation | null> = {};
-  private vbo: WebGLBuffer;
   private raf = 0;
   private last = 0;
   private acc = 0;
@@ -412,10 +416,27 @@ export class ClothEngine {
   private off = new AbortController();
   readonly calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  constructor(private canvas: HTMLCanvasElement) {
-    const gl = canvas.getContext("webgl2", { antialias: true, alpha: true, premultipliedAlpha: true });
-    if (!gl) throw new Error("WebGL2 unavailable");
-    this.gl = gl;
+  constructor(private canvas: HTMLCanvasElement, plain: boolean, giveUp: () => void) {
+    if (plain) this.flat = canvas.getContext("2d");
+    else {
+      this.gl = canvas.getContext("webgl2", { antialias: true, alpha: true, premultipliedAlpha: true });
+      if (!this.gl) throw new Error("WebGL2 unavailable");
+      this.setup(this.gl);
+      guard(canvas, this.off.signal, () => {
+        this.setup(this.gl!);
+        for (const c of this.list.values()) this.upload(c);
+      }, giveUp);
+    }
+    this.fit();
+    addEventListener("pointermove", (e) => {
+      // a hand holding scissors or cloth, or a finger, makes no breeze
+      if (this.mx > -9000 && e.pointerType === "mouse" && !e.buttons) { this.vx += e.clientX - this.mx; this.vy += e.clientY - this.my; }
+      this.mx = e.clientX; this.my = e.clientY;
+    }, { signal: this.off.signal, passive: true });
+    this.raf = requestAnimationFrame(this.tick);
+  }
+
+  private setup(gl: WebGL2RenderingContext) {
     const prog = gl.createProgram()!;
     for (const [type, src] of [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, FRAG]] as const) {
       const s = gl.createShader(type)!;
@@ -427,8 +448,7 @@ export class ClothEngine {
     gl.linkProgram(prog);
     gl.useProgram(prog);
     for (const k of ["view", "off", "size", "flatness"]) this.u[k] = gl.getUniformLocation(prog, k);
-    this.vbo = gl.createBuffer()!;
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
     [3, 3, 2, 1].reduce((o, len, i) => {
       gl.enableVertexAttribArray(i);
       gl.vertexAttribPointer(i, len, gl.FLOAT, false, 36, o * 4);
@@ -436,15 +456,7 @@ export class ClothEngine {
     }, 0);
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LEQUAL);
-    this.resize();
-    const o = { signal: this.off.signal, passive: true };
-    addEventListener("resize", () => this.resize(), o);
-    addEventListener("pointermove", (e) => {
-      // a hand holding scissors or cloth, or a finger, makes no breeze
-      if (this.mx > -9000 && e.pointerType === "mouse" && !e.buttons) { this.vx += e.clientX - this.mx; this.vy += e.clientY - this.my; }
-      this.mx = e.clientX; this.my = e.clientY;
-    }, o);
-    this.raf = requestAnimationFrame(this.tick);
+    this.w = 0; // measure again
   }
 
   destroy() {
@@ -453,12 +465,18 @@ export class ClothEngine {
     for (const id of [...this.list.keys()]) this.drop(id);
   }
 
-  private resize() {
-    const d = Math.min(2, Math.max(1.5, devicePixelRatio || 1));
-    this.canvas.width = this.canvas.clientWidth * d;
-    this.canvas.height = this.canvas.clientHeight * d;
-    this.gl.viewport(0, 0, this.canvas.width, this.canvas.height);
-    this.gl.uniform2f(this.u.view, this.canvas.clientWidth, this.canvas.clientHeight);
+  /** Checked every frame: the resize event can fire before a phone layout has settled. */
+  private fit() {
+    const { canvas, gl } = this;
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    const d = this.flat ? 1.5 : Math.min(2, Math.max(1.5, devicePixelRatio || 1));
+    if (w === this.w && h === this.h && d === this.d) return;
+    this.w = w; this.h = h; this.d = d;
+    this.blank = false;
+    canvas.width = w * d;
+    canvas.height = h * d;
+    gl?.viewport(0, 0, canvas.width, canvas.height);
+    gl?.uniform2f(this.u.view, w, h);
   }
 
   set(id: string, el: HTMLElement, spec: Spec) {
@@ -477,8 +495,15 @@ export class ClothEngine {
     if (!w) return;
     this.waiting.delete(id);
     const { el, spec } = w;
-    const { gl } = this;
     const c = new Cloth(el, spec);
+    this.upload(c);
+    this.list.set(id, c);
+    this.listen(id, c);
+  }
+
+  private upload(c: Cloth) {
+    const { gl } = this;
+    if (!gl) return;
     c.tex = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, c.tex);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
@@ -488,16 +513,15 @@ export class ClothEngine {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     c.ibo = gl.createBuffer();
-    this.list.set(id, c);
-    this.listen(id, c);
+    c.dirty = true;
   }
 
   drop(id: string) {
     this.waiting.delete(id);
     const c = this.list.get(id);
     if (!c) return;
-    this.gl.deleteTexture(c.tex);
-    this.gl.deleteBuffer(c.ibo);
+    this.gl?.deleteTexture(c.tex);
+    this.gl?.deleteBuffer(c.ibo);
     this.abort.get(id)?.abort();
     this.list.delete(id);
   }
@@ -567,13 +591,46 @@ export class ClothEngine {
     el.addEventListener("pointercancel", up, o);
   }
 
+  /** Without WebGL each cell is a small piece of the picture, skewed into place and then shaded. */
+  private drawFlat(c: Cloth, b: DOMRect) {
+    const g = this.flat;
+    if (!g) return;
+    c.normals();
+    const { cols: C, rows: R, on, v, x, y, z, nor, image, spec } = c, { d } = this;
+    const iw = image.width / C, ih = image.height / R;
+    const place = (k: number) => {
+      const p = v[k * 4], q = v[k * 4 + 1], r = v[k * 4 + 2];
+      const px = x[p], py = y[p] + z[p] * TILT;
+      g.setTransform((x[q] - px) * d, (y[q] + z[q] * TILT - py) * d, (x[r] - px) * d, (y[r] + z[r] * TILT - py) * d, (b.left + px) * d, (b.top + py) * d);
+    };
+    for (let k = 0; k < C * R; k++) {
+      if (!on[k]) continue;
+      place(k);
+      // a little overlap hides the joins
+      g.drawImage(image, (k % C) * iw, ((k / C) | 0) * ih, iw * 1.08, ih * 1.08, 0, 0, 1.08, 1.08);
+    }
+    g.globalCompositeOperation = "source-atop";
+    const even = spec.mode === "curtain" ? 0.45 * (1 - c.open) : 0;
+    for (let k = 0; k < C * R; k++) {
+      if (!on[k]) continue;
+      const p = v[k * 4] * 3;
+      const nx = nor[p], ny = nor[p + 1], nz = nor[p + 2], len = (Math.hypot(nx, ny, nz) || 1) * (nz < 0 ? -1 : 1) * 1.056;
+      const light = (0.42 + (0.8 * (-0.5 * nx - 0.55 * ny + 0.75 * nz)) / len) * (1 - even) + even;
+      g.fillStyle = light < 1 ? `rgba(0,0,0,${Math.min(0.6, 1 - light).toFixed(2)})` : `rgba(255,255,255,${Math.min(0.3, (light - 1) * 0.6).toFixed(2)})`;
+      place(k);
+      g.fillRect(0, 0, 1, 1);
+    }
+    g.globalCompositeOperation = "source-over";
+  }
+
   private tick = (now: number) => {
     this.raf = requestAnimationFrame(this.tick);
     this.acc = Math.min(50, this.acc + now - (this.last || now));
     this.last = now;
+    this.fit();
     // one a frame, so scrolling never stalls
     for (const [id, w] of this.waiting) if (this.close(w.el, 0.9)) { this.make(id); break; }
-    const H = this.canvas.clientHeight;
+    const H = this.h;
     const live: { c: Cloth; b: DOMRect }[] = [];
     for (const c of this.list.values()) {
       if (c.gone || (this.calm && c.dropped)) continue;
@@ -588,6 +645,12 @@ export class ClothEngine {
     const { gl } = this;
     if (!live.length && this.blank) return;
     this.blank = !live.length;
+    if (!gl) {
+      this.flat?.setTransform(1, 0, 0, 1, 0, 0);
+      this.flat?.clearRect(0, 0, this.canvas.width, this.canvas.height);
+      for (const { c, b } of live) this.drawFlat(c, b);
+      return;
+    }
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     for (const { c, b } of live) {

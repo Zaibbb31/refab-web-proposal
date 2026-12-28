@@ -40,6 +40,8 @@ export function PileProvider({ children }: { children: ReactNode }) {
   const [pieces, setPieces] = useState(1);
   const sheet = useRef<HTMLCanvasElement>(null);
   const [cloth, setCloth] = useState<{ engine: ClothEngine; font: string } | null>(null);
+  /** No WebGL2 on this phone, or it was taken away: start again on plain 2D canvases. */
+  const [plain, setPlain] = useState(false);
 
   useEffect(() => {
     let dead = false;
@@ -48,26 +50,34 @@ export function PileProvider({ children }: { children: ReactNode }) {
     let cloths: ClothEngine | null = null;
     const css = getComputedStyle(document.documentElement);
     const fam = css.getPropertyValue("--font-inter");
-    document.fonts.load(`600 100px ${fam}`)
+    const giveUp = () => { if (!dead) setPlain(true); };
+    // a slow or missing font shouldn't keep the clothes off the line
+    const font = document.fonts.load(`600 100px ${fam}`).catch(() => {});
+    Promise.race([font, new Promise((r) => setTimeout(r, 3000))])
       .then(() => {
         if (dead || !canvas.current) return;
         setFamily(fam);
-        cloths = new ClothEngine(sheet.current!);
+        cloths = new ClothEngine(sheet.current!, plain, giveUp);
         setCloth({ engine: cloths, font: fam });
         // the shirt goes up first; the scraps aren't needed until further down
         later = window.setTimeout(() => {
-          made = new ScrapEngine(canvas.current!, atlas());
-          setEngine(made);
+          try {
+            made = new ScrapEngine(canvas.current!, atlas(), plain, giveUp);
+            setEngine(made);
+          } catch (e) {
+            console.warn("Scraps without WebGL:", e);
+            giveUp();
+          }
         }, 700);
       })
-      .catch((e) => console.warn("Cloth is off:", e));
+      .catch((e) => { console.warn("Cloth without WebGL:", e); giveUp(); });
     return () => {
       dead = true;
       clearTimeout(later);
       made?.destroy();
       cloths?.destroy();
     };
-  }, []);
+  }, [plain]);
 
   const choices = useMemo(
     () => ({ mixer, setMixer, wall, setWall, mix, setMix, ready, setReady, pieces, setPieces }),
@@ -78,8 +88,8 @@ export function PileProvider({ children }: { children: ReactNode }) {
     <Engine value={engine}>
       <ClothContext value={cloth}>
       <ChoicesContext value={choices}>
-        <canvas ref={canvas} aria-hidden className="pointer-events-none fixed inset-0 z-[1] h-full w-full" />
-        <canvas ref={sheet} aria-hidden className="pointer-events-none fixed inset-0 z-[3] h-full w-full" />
+        <canvas key={`scraps-${plain}`} ref={canvas} aria-hidden className="pointer-events-none fixed inset-0 z-[1] h-full w-full" />
+        <canvas key={`cloth-${plain}`} ref={sheet} aria-hidden className="pointer-events-none fixed inset-0 z-[3] h-full w-full" />
         {children}
       </ChoicesContext>
       </ClothContext>
