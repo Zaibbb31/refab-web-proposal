@@ -41,9 +41,9 @@ export function Shirt() {
         <div className="rope" style={{ top: pegs[0]?.y ?? 100 }} />
         {pegs.map((p, i) => <Peg key={i} {...p} />)}
         <div className="wrap pointer-events-none absolute inset-0 z-[2] flex flex-col justify-between pb-10 pt-5 md:pt-6">
-          <div className="flex items-center gap-3 font-semibold">
+          <div className="flex gap-x-3 gap-y-1 font-semibold max-md:flex-col max-md:items-start md:items-center">
             <Image src="/refab/logo.webp" alt="ReFab Materials" width={630} height={191} className="h-9 w-auto rounded-md bg-white p-1.5" priority />
-            <span className="small max-md:max-w-20 max-md:leading-tight">
+            <span className="small">
               Proposal by <a className="link pointer-events-auto" href={STUDIO.site}>{STUDIO.name}</a>
             </span>
           </div>

@@ -47,9 +47,8 @@ export function PileProvider({ children }: { children: ReactNode }) {
     let later = 0;
     let cloths: ClothEngine | null = null;
     const css = getComputedStyle(document.documentElement);
-    const fam = css.getPropertyValue("--font-shrikhand");
-    const text = css.getPropertyValue("--font-anek");
-    Promise.all([document.fonts.load(`100px ${fam}`), document.fonts.load(`600 20px ${text}`)])
+    const fam = css.getPropertyValue("--font-inter");
+    document.fonts.load(`600 100px ${fam}`)
       .then(() => {
         if (dead || !canvas.current) return;
         setFamily(fam);

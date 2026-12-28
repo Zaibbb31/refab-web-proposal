@@ -33,7 +33,7 @@ export function setFamily(f: string) {
 
 function fitFont(ctx: CanvasRenderingContext2D, text: string, w: number, h: number) {
   const set = (s: number) => {
-    ctx.font = `${s}px ${family}`;
+    ctx.font = `800 ${s}px ${family}`;
   };
   set(100);
   const m = ctx.measureText(text);

@@ -44,7 +44,7 @@ export function Curtain() {
       c.fillStyle = "#3a0b22"; c.textBaseline = "alphabetic";
       const size = phone ? w * 0.105 : w * 0.05;
       let y = phone ? ph + size * 1.5 : h * 0.24;
-      c.font = `${size}px ${font}`;
+      c.font = `600 ${size}px ${font}`;
       y = wrapText(c, "What if textile waste became a wall?", p, y, phone ? w - p * 2 : w * 0.42, size * 1.04);
       const t = phone ? 17 : Math.max(17, w * 0.0165);
       c.font = `500 ${t}px ${sans}`;

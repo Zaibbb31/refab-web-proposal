@@ -124,7 +124,7 @@ export function garment(c: Ctx, cut: Cut, colour: Colour, w: number, h: number, 
 /** A sewn-on patch with words on it, so print never fights the pattern. */
 export function patch(c: Ctx, lines: string[], cx: number, cy: number, size: number, font: string, fill = "#fff", ink = "#3a0b22") {
   c.save();
-  c.font = `${size}px ${font}`;
+  c.font = `700 ${size}px ${font}`;
   c.textAlign = "center"; c.textBaseline = "middle";
   const lh = size * 1.08, w = Math.max(...lines.map((l) => c.measureText(l).width)) + size * 1.1, h = lh * lines.length + size * 0.8;
   c.fillStyle = fill; c.beginPath(); c.roundRect(cx - w / 2, cy - h / 2, w, h, size * 0.2); c.fill();
