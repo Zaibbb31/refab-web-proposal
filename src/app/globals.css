@@ -35,13 +35,6 @@ button:disabled { cursor: default; }
   .tug { touch-action: pan-y; cursor: grab; }
   .tug:active { cursor: grabbing; }
 
-  .tick { appearance: none; flex: none; width: 34px; height: 34px; border: 3px solid currentColor; border-radius: 50%; cursor: pointer; }
-  .tick:checked { background: radial-gradient(circle at 34% 34%, #1B2238 0 2.6px, transparent 3.2px), radial-gradient(circle at 66% 34%, #1B2238 0 2.6px, transparent 3.2px), radial-gradient(circle at 34% 66%, #1B2238 0 2.6px, transparent 3.2px), radial-gradient(circle at 66% 66%, #1B2238 0 2.6px, transparent 3.2px), #fff; }
-  .sewn { background: repeating-linear-gradient(90deg, currentColor 0 10px, transparent 10px 16px) 0 50% / 0 3px no-repeat; transition: background-size 0.45s; }
-  .sewn[data-on="true"] { background-size: 100% 3px; }
-
-  .care { background: #fff; box-shadow: 0 0 0 3px #1B2238; transform-origin: 50% -40px; transition: transform 0.9s cubic-bezier(0.3, 1.9, 0.5, 1); }
-
 }
 
 html.grabbing, html.grabbing * { cursor: grabbing !important; }

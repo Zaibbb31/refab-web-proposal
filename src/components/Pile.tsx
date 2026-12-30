@@ -12,8 +12,6 @@ import { setFamily, type Formation } from "@/lib/formations";
 type Choices = {
   wall: string;
   setWall: (v: string) => void;
-  ready: number[];
-  setReady: (v: number[]) => void;
 };
 
 const Engine = createContext<ScrapEngine | null>(null);
@@ -28,7 +26,6 @@ export function PileProvider({ children }: { children: ReactNode }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [engine, setEngine] = useState<ScrapEngine | null>(null);
   const [wall, setWall] = useState("");
-  const [ready, setReady] = useState<number[]>([]);
   const sheet = useRef<HTMLCanvasElement>(null);
   const [cloth, setCloth] = useState<{ engine: ClothEngine; font: string } | null>(null);
   /** No WebGL2 on this phone, or it was taken away: start again on plain 2D canvases. */
@@ -66,8 +63,8 @@ export function PileProvider({ children }: { children: ReactNode }) {
   }, [plain]);
 
   const choices = useMemo(
-    () => ({ wall, setWall, ready, setReady }),
-    [wall, ready],
+    () => ({ wall, setWall }),
+    [wall],
   );
 
   return (

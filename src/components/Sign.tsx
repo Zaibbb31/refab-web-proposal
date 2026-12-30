@@ -2,11 +2,11 @@
 
 import { useMemo, useRef, useState, type PointerEvent } from "react";
 import { strokes, word, type Stroke } from "@/lib/formations";
-import { NEEDS, PRICE, rupees, STUDIO } from "@/content";
+import { STUDIO } from "@/content";
 import { Stage, useChoices, useCopy } from "./Pile";
 
 export function Sign() {
-  const { wall, ready } = useChoices();
+  const { wall } = useChoices();
   const { copied, copy } = useCopy();
   const [failed, setFailed] = useState(false);
   const [lines, setLines] = useState<Stroke[]>([]);
@@ -34,13 +34,10 @@ export function Sign() {
     ink();
     if (s && s.length > 2) setLines((l) => [...l, s]);
   };
-  const left = NEEDS.length - ready.length;
-
   const reply = [
     `Hi, we’ve been through the ReFab proposal.`,
-    `Let’s go with the website, ${rupees(PRICE.base)}.`,
+    `Let’s go with the website.`,
     wall && `The wall we’d put up first: ${wall}.`,
-    left ? `We still have ${left} ${left === 1 ? "thing" : "things"} to gather from your list.` : "Everything on your list is ready.",
     "When can we talk?",
     typed && `\n${typed}`,
   ].filter(Boolean).join("\n");

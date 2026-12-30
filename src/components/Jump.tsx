@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-/** For whoever only wants the number. On phones it steps aside while reading down. */
+/** Quick jump to the reply section. On phones it steps aside while reading down. */
 export function Jump() {
   const [away, setAway] = useState(false);
   useEffect(() => {
@@ -24,7 +24,6 @@ export function Jump() {
         (away ? "max-md:-translate-y-24" : "")
       }
     >
-      <a className={item} href="#price">Price</a>
       <a className={item} href="#reply">Say yes</a>
     </nav>
   );
