@@ -6,20 +6,14 @@ import {
 } from "react";
 import { ScrapEngine } from "@/lib/scrap-engine";
 import { ClothEngine, type Spec } from "@/lib/cloth";
-import { atlas, garment, type Cut } from "@/lib/garments";
-import { setFamily, type Colour, type Formation } from "@/lib/formations";
+import { atlas } from "@/lib/prints";
+import { setFamily, type Formation } from "@/lib/formations";
 
 type Choices = {
-  mixer: boolean;
-  setMixer: (v: boolean) => void;
   wall: string;
   setWall: (v: string) => void;
-  mix: string;
-  setMix: (v: string) => void;
   ready: number[];
   setReady: (v: number[]) => void;
-  pieces: number;
-  setPieces: (v: number) => void;
 };
 
 const Engine = createContext<ScrapEngine | null>(null);
@@ -33,11 +27,8 @@ export const useChoices = () => useContext(ChoicesContext)!;
 export function PileProvider({ children }: { children: ReactNode }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [engine, setEngine] = useState<ScrapEngine | null>(null);
-  const [mixer, setMixer] = useState(false);
   const [wall, setWall] = useState("");
-  const [mix, setMix] = useState("");
   const [ready, setReady] = useState<number[]>([]);
-  const [pieces, setPieces] = useState(1);
   const sheet = useRef<HTMLCanvasElement>(null);
   const [cloth, setCloth] = useState<{ engine: ClothEngine; font: string } | null>(null);
   /** No WebGL2 on this phone, or it was taken away: start again on plain 2D canvases. */
@@ -46,12 +37,11 @@ export function PileProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let dead = false;
     let made: ScrapEngine | null = null;
-    let later = 0;
     let cloths: ClothEngine | null = null;
     const css = getComputedStyle(document.documentElement);
     const fam = css.getPropertyValue("--font-inter");
     const giveUp = () => { if (!dead) setPlain(true); };
-    // a slow or missing font shouldn't keep the clothes off the line
+    // a slow or missing font shouldn't keep the page empty
     const font = document.fonts.load(`600 100px ${fam}`).catch(() => {});
     Promise.race([font, new Promise((r) => setTimeout(r, 3000))])
       .then(() => {
@@ -59,29 +49,25 @@ export function PileProvider({ children }: { children: ReactNode }) {
         setFamily(fam);
         cloths = new ClothEngine(sheet.current!, plain, giveUp);
         setCloth({ engine: cloths, font: fam });
-        // the shirt goes up first; the scraps aren't needed until further down
-        later = window.setTimeout(() => {
-          try {
-            made = new ScrapEngine(canvas.current!, atlas(), plain, giveUp);
-            setEngine(made);
-          } catch (e) {
-            console.warn("Scraps without WebGL:", e);
-            giveUp();
-          }
-        }, 700);
+        try {
+          made = new ScrapEngine(canvas.current, atlas(), plain, giveUp);
+          setEngine(made);
+        } catch (e) {
+          console.warn("Scraps without WebGL:", e);
+          giveUp();
+        }
       })
       .catch((e) => { console.warn("Cloth without WebGL:", e); giveUp(); });
     return () => {
       dead = true;
-      clearTimeout(later);
       made?.destroy();
       cloths?.destroy();
     };
   }, [plain]);
 
   const choices = useMemo(
-    () => ({ mixer, setMixer, wall, setWall, mix, setMix, ready, setReady, pieces, setPieces }),
-    [mixer, wall, mix, ready, pieces],
+    () => ({ wall, setWall, ready, setReady }),
+    [wall, ready],
   );
 
   return (
@@ -138,28 +124,6 @@ export function useHang(make: (w: number, h: number, font: string) => Spec, key:
     return () => { ro.disconnect(); cloth.engine.drop(id); };
   }, [cloth, id, key]);
   return { el, id, engine: cloth?.engine ?? null };
-}
-
-/** A still picture of a garment. */
-export function Garment({ cut, colour, w, h, className = "" }: { cut: Cut; colour: Colour; w: number; h: number; className?: string }) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
-    const c = ref.current!, d = 2;
-    c.width = w * d; c.height = h * d;
-    const x = c.getContext("2d")!;
-    x.scale(d, d);
-    garment(x, cut, colour, w, h, w / 260);
-  }, [cut, colour, w, h]);
-  return <canvas ref={ref} aria-hidden className={"block " + className} style={{ aspectRatio: w + "/" + h }} />;
-}
-
-export function Peg({ x, y, gone = false }: { x: number; y: number; gone?: boolean }) {
-  return (
-    <svg aria-hidden viewBox="0 0 16 46" className="peg" data-gone={gone} style={{ left: x, top: y }}>
-      <path d="M2 2h5v42H4L2 26zM9 2h5v24l-2 18H9z" fill="#ef4a2c" />
-      <path d="M1 15h14v4H1z" fill="#3a0b22" />
-    </svg>
-  );
 }
 
 export function useCopy() {

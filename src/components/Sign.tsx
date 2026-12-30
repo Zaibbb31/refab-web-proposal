@@ -6,7 +6,7 @@ import { NEEDS, PRICE, rupees, STUDIO } from "@/content";
 import { Stage, useChoices, useCopy } from "./Pile";
 
 export function Sign() {
-  const { mixer, wall, mix, ready, pieces } = useChoices();
+  const { wall, ready } = useChoices();
   const { copied, copy } = useCopy();
   const [failed, setFailed] = useState(false);
   const [lines, setLines] = useState<Stroke[]>([]);
@@ -16,8 +16,8 @@ export function Sign() {
   const pen = useRef<Stroke | null>(null);
   const typed = name.trim();
   const form = useMemo(() => {
-    if (lines.length) return strokes(lines, ["yellow", "cream", "green", "slate"]);
-    return word(typed || "Yes?", ["yellow", "cream", "green", "slate"]);
+    if (lines.length) return strokes(lines, ["yellow", "cream", "green", "brown"]);
+    return word(typed || "Yes?", ["yellow", "cream", "green", "brown"]);
   }, [lines, typed]);
 
   const spot = (e: PointerEvent): [number, number] => {
@@ -37,18 +37,16 @@ export function Sign() {
   const left = NEEDS.length - ready.length;
 
   const reply = [
-    `Hi ${STUDIO.name}, we’ve been through the ReFab proposal.`,
-    `Let’s go with the website${mixer ? " and the shredder" : ""}, ${rupees(PRICE.base + (mixer ? PRICE.mixer : 0))}.`,
-    pieces > 1 && `We cut your shirt into ${pieces} pieces.`,
+    `Hi, we’ve been through the ReFab proposal.`,
+    `Let’s go with the website, ${rupees(PRICE.base)}.`,
     wall && `The wall we’d put up first: ${wall}.`,
-    mix && `The panel we pressed: ${mix}.`,
     left ? `We still have ${left} ${left === 1 ? "thing" : "things"} to gather from your list.` : "Everything on your list is ready.",
     "When can we talk?",
     typed && `\n${typed}`,
   ].filter(Boolean).join("\n");
 
   return (
-    <section id="reply" className="overflow-x-clip bg-plum pt-24 text-pink md:pt-32">
+    <section id="reply" className="overflow-x-clip bg-navy pt-24 text-gold md:pt-32">
       <div className="over wrap grid gap-x-16 gap-y-10 md:grid-cols-[1.2fr_1fr]">
         <div>
           <h2 className="loud lg">Sew your name on it</h2>
@@ -58,21 +56,21 @@ export function Sign() {
           </p>
         </div>
         <div>
-          <p className="whitespace-pre-line rounded-3xl rounded-br-none bg-white px-7 py-5 text-[19px] leading-relaxed text-plum select-text">{reply}</p>
+          <p className="whitespace-pre-line rounded-3xl rounded-br-none bg-white px-7 py-5 text-[14.25px] leading-relaxed text-navy select-text">{reply}</p>
           <div className="mt-4 flex flex-wrap gap-3">
-            <button className="btn bg-tomato text-plum" onClick={async () => setFailed(!(await copy(reply)))}>
+            <button className="btn bg-gold text-navy" onClick={async () => setFailed(!(await copy(reply)))}>
               {copied ? "Copied" : "Copy the reply"}
             </button>
             {STUDIO.whatsapp && (
-              <a className="btn bg-sky text-plum" target="_blank" rel="noopener noreferrer" href={`https://wa.me/${STUDIO.whatsapp}?text=${encodeURIComponent(reply)}`}>
+              <a className="btn bg-white text-navy" target="_blank" rel="noopener noreferrer" href={`https://wa.me/${STUDIO.whatsapp}?text=${encodeURIComponent(reply)}`}>
                 Send on WhatsApp
               </a>
             )}
-            <a className="btn border-3 border-pink" target="_blank" rel="noopener noreferrer" href={STUDIO.contact}>
-              Send it to {STUDIO.name}
+            <a className="btn border-3 border-gold" target="_blank" rel="noopener noreferrer" href={STUDIO.contact}>
+              Send it to us
             </a>
           </div>
-          <p role="status" className="mt-3 text-[16px]">
+          <p role="status" className="mt-3 text-[12px]">
             {failed ? "Your browser blocked copying. Select the text above instead." : copied ? "Now paste it to us." : ""}
           </p>
         </div>
@@ -98,7 +96,7 @@ export function Sign() {
           onPointerCancel={lift}
         >
           <svg aria-hidden className="h-full w-full overflow-visible">
-            <path ref={trace} fill="none" stroke="#ff5a36" strokeWidth="5" strokeDasharray="13 8" strokeLinejoin="round" />
+            <path ref={trace} fill="none" stroke="#E3BC78" strokeWidth="5" strokeDasharray="13 8" strokeLinejoin="round" />
           </svg>
         </div>
       </div>
@@ -113,7 +111,7 @@ export function Sign() {
               setName(e.target.value);
               setLines([]);
             }}
-            className="loud w-56 border-b-3 border-pink bg-transparent py-1 text-2xl outline-none"
+            className="loud w-56 border-b-3 border-gold bg-transparent py-1 text-[1.125rem] outline-none"
           />
         </label>
         {lines.length > 0 && (
@@ -123,14 +121,11 @@ export function Sign() {
         )}
       </div>
 
-      <footer className="over wrap grid gap-x-16 gap-y-3 pb-10 pt-12 text-[16px] leading-relaxed text-pink/90 md:grid-cols-[1.2fr_1fr]">
-        <p>
+      <footer className="over wrap pb-10 pt-12 text-[12px] leading-relaxed text-gold/90">
+        <p className="max-w-[60em]">
           Textile waste figure: Mapping of Textile Waste Value Chain in India, Ministry of Textiles, March 2026. Panel
           details come from ReFab’s brochure. The room picture is a visualisation. ReFab is at prototype stage and its
           testing isn’t finished.
-        </p>
-        <p>
-          Made for ReFab Materials by <a className="link" href={STUDIO.site}>{STUDIO.name}</a>.
         </p>
       </footer>
     </section>

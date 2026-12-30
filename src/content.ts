@@ -1,7 +1,5 @@
 /** Everything commercial lives here, so it can be changed without touching the design. */
 export const STUDIO = {
-  name: "DesignnCode",
-  site: "https://www.designncode.com/",
   contact: "https://www.designncode.com/contact",
   /** Digits only with country code, e.g. "9198XXXXXXXX". Leave empty to hide the WhatsApp button. */
   whatsapp: "",
@@ -10,8 +8,7 @@ export const STUDIO = {
 export const DATE = "26 December 2026";
 
 export const PRICE = {
-  base: 84000,
-  mixer: 20000,
+  base: 40000,
   validDays: 30,
 };
 

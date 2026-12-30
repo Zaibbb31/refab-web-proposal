@@ -1,27 +1,23 @@
 import { Curtain } from "@/components/Curtain";
-import { Folded } from "@/components/Folded";
+import { Hero } from "@/components/Hero";
 import { Jump } from "@/components/Jump";
-import { Line } from "@/components/Line";
 import { PileProvider } from "@/components/Pile";
+import { Plan } from "@/components/Plan";
 import { Price } from "@/components/Price";
-import { Shirt } from "@/components/Shirt";
-import { Shredder } from "@/components/Shredder";
+import { Problems } from "@/components/Problems";
 import { Sign } from "@/components/Sign";
 import { Wall } from "@/components/Wall";
-import { Washer } from "@/components/Washer";
 
 export default function Page() {
   return (
     <PileProvider>
       <Jump />
       <main>
-        <Shirt />
-        <Line />
+        <Hero />
+        <Plan />
+        <Problems />
         <Curtain />
-        <Shredder />
         <Wall />
-        <Folded />
-        <Washer />
         <Price />
         <Sign />
       </main>

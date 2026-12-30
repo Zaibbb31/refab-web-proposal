@@ -82,6 +82,31 @@ export function word(text: string, palette: Colour[], align: "left" | "center" =
   };
 }
 
+/** A wall in running bond, each panel cut from one swatch. Panels are twice as wide as tall. */
+export function bricks(palette: Colour[]): Formation {
+  const p = palette.map(idx);
+  const size = (w: number, h: number) => {
+    const cols = w < 480 ? 4 : 5, pw = w / cols, rows = Math.max(3, Math.round(h / (pw / 2)));
+    return { cols, pw, rows, ph: h / rows };
+  };
+  return {
+    draw(ctx, w, h) {
+      const { cols, pw, rows, ph } = size(w, h), gap = pw * 0.07;
+      for (let r = 0; r < rows; r++)
+        for (let k = 0; k <= cols; k++) {
+          const x = (k - (r % 2) / 2) * pw, l = Math.max(0, x), e = Math.min(w, x + pw - gap);
+          if (e > l) ctx.fillRect(l, r * ph, e - l, ph - gap);
+        }
+    },
+    colour(x, y, w, h) {
+      if (Math.random() < 0.04) return (Math.random() * 5) | 0;
+      const { pw, ph } = size(w, h);
+      const r = Math.floor(y / ph), k = Math.floor(x / pw + (r % 2) / 2);
+      return p[(k + r * 2) % p.length];
+    },
+  };
+}
+
 export function heap(): Formation {
   return {
     mode: "fall",
@@ -129,10 +154,10 @@ export type Sign = "home" | "material" | "wall" | "rooms" | "pilot" | "company" 
 export function sign(name: Sign): Formation {
   const main: Record<Sign, Colour[]> = {
     home: ["green", "brown"],
-    material: ["slate", "yellow", "green"],
+    material: ["cream", "yellow", "green"],
     wall: ["yellow", "green"],
-    rooms: ["brown", "slate"],
-    pilot: ["green", "slate"],
+    rooms: ["brown", "cream"],
+    pilot: ["green", "cream"],
     company: ["yellow", "brown", "green"],
     contact: ["green", "yellow"],
   };

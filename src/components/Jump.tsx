@@ -15,12 +15,12 @@ export function Jump() {
     addEventListener("scroll", on, { passive: true });
     return () => removeEventListener("scroll", on);
   }, []);
-  const item = "rounded-full px-4 pb-1 pt-1.5 hover:bg-pink hover:text-plum";
+  const item = "rounded-full px-4 pb-1 pt-1.5 hover:bg-gold hover:text-navy";
   return (
     <nav
       aria-label="Jump to"
       className={
-        "fixed right-4 top-4 z-20 flex gap-1 rounded-full bg-plum p-1 text-[17px] font-bold text-white outline-2 outline-pink transition-transform duration-300 focus-within:translate-y-0 md:right-8 md:top-6 " +
+        "fixed right-4 top-4 z-20 flex gap-1 rounded-full bg-navy p-1 text-[12.75px] font-bold text-white outline-2 outline-gold transition-transform duration-300 focus-within:translate-y-0 md:right-8 md:top-6 " +
         (away ? "max-md:-translate-y-24" : "")
       }
     >

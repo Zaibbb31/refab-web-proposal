@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { PANEL, SHIRT_KG } from "@/content";
 import { COLOUR_NAME, COLOURS, type Colour } from "@/lib/formations";
-import { Garment, useChoices } from "./Pile";
+import { useChoices } from "./Pile";
 
 // Letters three panels wide and ten high. A panel is twice as wide as it is tall.
 const FONT: Record<string, string> = {
@@ -16,7 +16,7 @@ const FONT: Record<string, string> = {
   "!": "010010010000010", "?": "110001010000010", "&": "010101010101011",
 };
 const FT = 304.8;
-const MIN = { w: 5, h: 4 }, MAX = { w: 20, h: 9 };
+const MIN = { w: 5, h: 4 }, MAX = { w: 20, h: 8 };
 const grid = (w: number, h: number) => ({ cols: Math.round((w * FT) / 200), rows: Math.round((h * FT) / 100) });
 
 function letters(text: string, cols: number, rows: number) {
@@ -58,9 +58,8 @@ export function Wall() {
     return () => ro.disconnect();
   }, []);
 
-  // one scale for everything in the room, so the shirt is the right size for the wall
   const phone = room < 700;
-  const ft = room ? (phone ? (room - 8) / MAX.w : Math.min((room - 150) / (MAX.w + 3), 66)) : 0;
+  const ft = room ? (phone ? (room - 8) / MAX.w : Math.min((room - 30) / MAX.w, 66)) : 0;
   const W = size.w * ft, H = size.h * ft;
   const { cols, rows } = grid(size.w, size.h);
 
@@ -81,9 +80,7 @@ export function Wall() {
       }
   }, [photos, W, H, cols, rows, text, ink, ground, laid]);
 
-  const area = Math.round(size.w * size.h);
   const panels = cols * rows;
-  const kg = Math.round(panels * PANEL.waste);
   const shirts = Math.round((panels * PANEL.waste) / SHIRT_KG);
   const colours = [...new Set([ground, ink, ...Object.values(laid)])].map((c) => COLOUR_NAME[c]).join(", ").replace(/, ([^,]*)$/, " and $1");
   const summary = `${size.w} by ${size.h} ft in ${colours}${text.trim() ? `, with “${text.trim()}” on it` : ""}`;
@@ -122,7 +119,7 @@ export function Wall() {
           <button
             key={c} aria-label={COLOUR_NAME[c]} aria-pressed={value === c}
             onClick={() => { setTouched(true); set(c); }}
-            className="size-12 rounded-full bg-cover transition-transform hover:scale-110 aria-pressed:outline-4 aria-pressed:outline-offset-3 aria-pressed:outline-plum"
+            className="size-12 rounded-full bg-cover transition-transform hover:scale-110 aria-pressed:outline-4 aria-pressed:outline-offset-3 aria-pressed:outline-navy"
             style={{ backgroundImage: `url(/refab/${c}.webp)` }}
           />
         ))}
@@ -135,7 +132,7 @@ export function Wall() {
       <div className="over wrap grid items-end gap-x-16 gap-y-6 md:grid-cols-[1.25fr_1fr]">
         <h2 className="loud lg" aria-live="polite">Your wall eats {shirts.toLocaleString("en-IN")} shirts</h2>
         <p className="body">
-          You don’t have finished rooms to photograph yet, so let visitors make one. This works now, in your five real panel
+          You don’t have finished rooms to photograph yet, so visitors build their own wall and send it to you. This works now, in your five real panel
           colours. Pull the corner, write on it, or drag across it to lay panels.
         </p>
       </div>
@@ -147,14 +144,14 @@ export function Wall() {
             value={text} maxLength={14} spellCheck={false} autoComplete="off"
             onFocus={(e) => e.target.select()}
             onChange={(e) => { setTouched(true); setLaid({}); setText(e.target.value); }}
-            className="loud mt-1 block w-full border-b-4 border-plum bg-transparent pb-1 pt-2 text-4xl uppercase outline-none focus:border-tomato"
+            className="loud mt-1 block w-full border-b-4 border-navy bg-transparent pb-1 pt-2 text-[1.6875rem] uppercase outline-none focus:border-green"
           />
         </label>
         {picker("Wall", ground, setGround)}
         {picker("Writing", ink, setInk)}
       </div>
 
-      <div ref={stage} className="relative mx-auto mt-12 w-[92%] max-w-[1360px]" style={{ height: ft ? MAX.h * ft + 50 : 420 }}>
+      <div ref={stage} className="relative mx-auto mt-7 w-[92%] max-w-[1360px]" style={{ height: ft ? MAX.h * ft + 34 : 420 }}>
         <div className="absolute bottom-0 left-0" style={{ width: W, height: H }}>
           <canvas
             ref={canvas} role="img"
@@ -175,35 +172,14 @@ export function Wall() {
               resize((e.clientX - b.left) / ft, (b.bottom - e.clientY) / ft);
             }}
             onPointerUp={() => (busy.current = "")} onPointerCancel={() => (busy.current = "")}
-            className="absolute -right-6 -top-6 grid size-14 cursor-nesw-resize touch-none place-items-center rounded-full border-4 border-white bg-tomato transition-[scale] hover:scale-115"
+            className="absolute -right-6 -top-6 grid size-14 cursor-nesw-resize touch-none place-items-center rounded-full border-4 border-white bg-green transition-[scale] hover:scale-115"
           >
-            <svg viewBox="0 0 24 24" className="w-6" aria-hidden><path d="M13 3h8v8M21 3 3 21M11 21H3v-8" fill="none" stroke="#3a0b22" strokeWidth="3.4" /></svg>
+            <svg viewBox="0 0 24 24" className="w-6" aria-hidden><path d="M13 3h8v8M21 3 3 21M11 21H3v-8" fill="none" stroke="#fff" strokeWidth="3.4" /></svg>
           </button>
         </div>
-        {!phone && ft > 0 && (
-          <figure className="pointer-events-none absolute bottom-0 transition-[left] duration-200" style={{ left: W + 30 }}>
-            <Garment cut="shirt" colour="green" w={220} h={210} className="!w-(--w)" />
-            <style>{`figure{--w:${ft * 2.5}px}`}</style>
-            <figcaption className="small mb-3 mt-2 w-36 font-semibold">A shirt, to scale</figcaption>
-          </figure>
-        )}
       </div>
-      <div className="h-3 bg-plum" />
+      <div className="h-3 bg-navy" />
 
-      <div className="bg-sky">
-        <div className="over wrap grid items-start gap-x-16 gap-y-8 py-12 md:grid-cols-[1.25fr_1fr]">
-          <p className="loud md">
-            {panels.toLocaleString("en-IN")} panels, {area} sq ft, {kg} kg of fabric that didn’t get dumped
-          </p>
-          <div>
-            <p aria-live="polite" className="rounded-3xl rounded-bl-none bg-white px-6 py-4">Hi ReFab, I made a wall on your site: {summary}. Can we talk about it?</p>
-            <p className="small mt-3">
-              Your team gets that on WhatsApp. Figures use your standard panel (200 × 100 mm, about 100 g of waste) before joints
-              and cutting, and count a shirt as 200 g.
-            </p>
-          </div>
-        </div>
-      </div>
     </section>
   );
 }
